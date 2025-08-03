@@ -4,6 +4,8 @@ struct MenuBarContentView: View {
     @EnvironmentObject var usageManager: UsageManager
     @StateObject private var currencyManager = CurrencyManager.shared
     @State private var isRefreshing = false
+    @State private var selectedMonth = Date()
+    @State private var isCurrentMonth = true
     
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -53,16 +55,53 @@ struct MenuBarContentView: View {
             // This month's usage - modern card style
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
+                    // Previous month button
+                    if usageManager.hasPreviousMonthData(from: selectedMonth) {
+                        Button(action: {
+                            goToPreviousMonth()
+                        }) {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundColor(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Previous month")
+                    }
+                    
                     Image(systemName: "calendar")
                         .font(.system(size: 16, weight: .medium))
                         .foregroundColor(.accentColor)
-                    Text("This Month")
+                    Text(getMonthLabel())
                         .font(.system(size: 15, weight: .medium))
                         .foregroundColor(.primary)
                     
-                    Spacer(minLength: 20)
+                    // Next month button
+                    if !isCurrentMonth {
+                        Button(action: {
+                            goToNextMonth()
+                        }) {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundColor(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Next month")
+                    }
                     
-                    Text(currencyManager.formatCurrency(usageManager.monthCost ?? 0))
+                    Spacer(minLength: 10)
+                    
+                    // Monthly breakdown icon
+                    Button(action: {
+                        showMonthlyBreakdown()
+                    }) {
+                        Image(systemName: "chart.bar.doc.horizontal")
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("View monthly breakdown")
+                    
+                    Text(currencyManager.formatCurrency(isCurrentMonth ? (usageManager.monthCost ?? 0) : (usageManager.selectedMonthCost ?? 0)))
                         .font(.system(size: 18, weight: .semibold, design: .monospaced))
                         .foregroundColor(.primary)
                         .lineLimit(1)
@@ -74,7 +113,7 @@ struct MenuBarContentView: View {
                         Text("Input")
                             .font(.system(size: 11, weight: .medium))
                             .foregroundColor(.secondary)
-                        Text(formatTokens(usageManager.monthInputTokens))
+                        Text(formatTokens(isCurrentMonth ? usageManager.monthInputTokens : (usageManager.selectedMonthInputTokens ?? 0)))
                             .font(.system(size: 13, weight: .medium, design: .monospaced))
                             .foregroundColor(.primary)
                     }
@@ -83,7 +122,7 @@ struct MenuBarContentView: View {
                         Text("Output")
                             .font(.system(size: 11, weight: .medium))
                             .foregroundColor(.secondary)
-                        Text(formatTokens(usageManager.monthOutputTokens))
+                        Text(formatTokens(isCurrentMonth ? usageManager.monthOutputTokens : (usageManager.selectedMonthOutputTokens ?? 0)))
                             .font(.system(size: 13, weight: .medium, design: .monospaced))
                             .foregroundColor(.primary)
                     }
@@ -216,6 +255,52 @@ struct MenuBarContentView: View {
             await usageManager.refreshUsage()
             await MainActor.run {
                 isRefreshing = false
+            }
+        }
+    }
+    
+    private func showMonthlyBreakdown() {
+        Task {
+            await usageManager.showMonthlyBreakdown(for: selectedMonth)
+        }
+    }
+    
+    private func getMonthLabel() -> String {
+        if isCurrentMonth {
+            return "This Month"
+        } else {
+            let formatter = DateFormatter()
+            formatter.dateFormat = "MMMM yyyy"
+            return formatter.string(from: selectedMonth)
+        }
+    }
+    
+    private func goToPreviousMonth() {
+        if let previousMonth = Calendar.current.date(byAdding: .month, value: -1, to: selectedMonth) {
+            selectedMonth = previousMonth
+            isCurrentMonth = false
+            Task {
+                await usageManager.loadSelectedMonthUsage(for: selectedMonth)
+            }
+        }
+    }
+    
+    private func goToNextMonth() {
+        if let nextMonth = Calendar.current.date(byAdding: .month, value: 1, to: selectedMonth) {
+            let now = Date()
+            if Calendar.current.isDate(nextMonth, equalTo: now, toGranularity: .month) {
+                selectedMonth = now
+                isCurrentMonth = true
+            } else {
+                selectedMonth = nextMonth
+                isCurrentMonth = false
+            }
+            Task {
+                if isCurrentMonth {
+                    await usageManager.refreshUsage()
+                } else {
+                    await usageManager.loadSelectedMonthUsage(for: selectedMonth)
+                }
             }
         }
     }

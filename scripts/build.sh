@@ -58,6 +58,12 @@ mkdir -p "build/${APP_NAME}.app/Contents/Resources"
 # Copy executable
 cp ".build/release/${EXECUTABLE_NAME}" "build/${APP_NAME}.app/Contents/MacOS/"
 
+# Copy app icon if it exists
+if [ -f "Assets/AppIcon.icns" ]; then
+    echo -e "${YELLOW}📱 Adding app icon...${NC}"
+    cp "Assets/AppIcon.icns" "build/${APP_NAME}.app/Contents/Resources/"
+fi
+
 # Update Info.plist with current version
 cp "Info.plist" "build/${APP_NAME}.app/Contents/"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${VERSION}" "build/${APP_NAME}.app/Contents/Info.plist"

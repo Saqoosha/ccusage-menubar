@@ -11,6 +11,10 @@ class UsageManager: ObservableObject {
     @Published var monthOutputTokens: Int = 0
     @Published var monthCost: Double? = nil
     
+    @Published var selectedMonthInputTokens: Int? = nil
+    @Published var selectedMonthOutputTokens: Int? = nil
+    @Published var selectedMonthCost: Double? = nil
+    
     @Published var lastUpdated: Date? = nil
     @Published var isLoading: Bool = false
     @Published var costMode: CostMode = .auto
@@ -128,6 +132,149 @@ class UsageManager: ObservableObject {
         Task {
             await refreshUsage()
         }
+    }
+    
+    func showMonthlyBreakdown(for date: Date) async {
+        // Get detailed monthly breakdown
+        let breakdown = await getMonthlyBreakdown(for: date)
+        
+        // Show breakdown in a separate window
+        await MainActor.run {
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 450, height: 600),
+                styleMask: [.titled, .closable, .resizable],
+                backing: .buffered,
+                defer: false
+            )
+            
+            window.title = "Monthly Usage Breakdown"
+            window.center()
+            window.isReleasedWhenClosed = false
+            
+            let hostingController = NSHostingController(
+                rootView: MonthlyBreakdownView(breakdown: breakdown) {
+                    window.close()
+                }
+            )
+            
+            window.contentViewController = hostingController
+            window.makeKeyAndOrderFront(nil)
+            
+            // Make sure window is in front
+            NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+    
+    private func formatNumber(_ number: Int) -> String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        return formatter.string(from: NSNumber(value: number)) ?? "\(number)"
+    }
+    
+    func hasPreviousMonthData(from date: Date) -> Bool {
+        // Check if we have any data from the previous month
+        guard let previousMonth = Calendar.current.date(byAdding: .month, value: -1, to: date) else {
+            return false
+        }
+        
+        let previousMonthString = String(cacheManager.extractDate(previousMonth).prefix(7))
+        
+        // Quick check - we'll improve this later with actual file checking
+        return true // For now, always show the button
+    }
+    
+    func loadSelectedMonthUsage(for date: Date) async {
+        let targetMonth = String(cacheManager.extractDate(date).prefix(7))
+        
+        do {
+            // Load files and pricing
+            let jsonlFiles = try await findJSONLFilesOptimized(in: claudeProjectsPath)
+            var modelPricing: [String: ModelPricing] = [:]
+            
+            if costMode != .display {
+                modelPricing = try await PricingFetcher.shared.fetchModelPricing()
+            }
+            
+            // Process files
+            let allEntries = await processFilesInParallel(jsonlFiles, modelPricing: modelPricing)
+            
+            // Calculate selected month's usage
+            var monthUsage = UsageData()
+            monthUsage.setPricing(modelPricing)
+            
+            for entry in allEntries {
+                if entry.date.hasPrefix(targetMonth) {
+                    monthUsage.addFromCached(entry)
+                }
+            }
+            
+            // Update published values
+            selectedMonthInputTokens = monthUsage.inputTokens
+            selectedMonthOutputTokens = monthUsage.outputTokens
+            selectedMonthCost = monthUsage.totalCost
+        } catch {
+            print("Failed to load selected month data: \(error)")
+            selectedMonthInputTokens = 0
+            selectedMonthOutputTokens = 0
+            selectedMonthCost = 0
+        }
+    }
+    
+    func getMonthlyBreakdown(for date: Date) async -> MonthlyBreakdown {
+        let targetMonth = String(cacheManager.extractDate(date).prefix(7))
+        
+        // Load all entries for the current month
+        let jsonlFiles = try? await findJSONLFilesOptimized(in: claudeProjectsPath)
+        var modelPricing: [String: ModelPricing] = [:]
+        
+        if costMode != .display {
+            modelPricing = (try? await PricingFetcher.shared.fetchModelPricing()) ?? [:]
+        }
+        
+        let allEntries = await processFilesInParallel(jsonlFiles ?? [], modelPricing: modelPricing)
+        
+        // Group by day
+        var dailyUsage: [String: DailyUsage] = [:]
+        
+        for entry in allEntries {
+            if entry.date.hasPrefix(targetMonth) {
+                if dailyUsage[entry.date] == nil {
+                    dailyUsage[entry.date] = DailyUsage(
+                        date: entry.date,
+                        inputTokens: 0,
+                        outputTokens: 0,
+                        cost: 0,
+                        entryCount: 0
+                    )
+                }
+                
+                dailyUsage[entry.date]?.inputTokens += entry.inputTokens
+                dailyUsage[entry.date]?.outputTokens += entry.outputTokens
+                dailyUsage[entry.date]?.cost += entry.costUSD ?? 0
+                dailyUsage[entry.date]?.entryCount += 1
+            }
+        }
+        
+        let sortedDays = dailyUsage.values.sorted { $0.date < $1.date }
+        
+        // Calculate totals for the selected month
+        var totalInputTokens = 0
+        var totalOutputTokens = 0
+        var totalCost = 0.0
+        
+        for day in dailyUsage.values {
+            totalInputTokens += day.inputTokens
+            totalOutputTokens += day.outputTokens
+            totalCost += day.cost
+        }
+        
+        return MonthlyBreakdown(
+            month: targetMonth,
+            totalCost: totalCost,
+            totalInputTokens: totalInputTokens,
+            totalOutputTokens: totalOutputTokens,
+            dailyUsage: sortedDays
+        )
     }
     
     private func loadUsageDataOptimized() async throws -> UsageStats {
@@ -756,6 +903,23 @@ extension Array {
             Array(self[$0..<Swift.min($0 + size, count)])
         }
     }
+}
+
+// Monthly breakdown structures
+struct MonthlyBreakdown {
+    let month: String
+    let totalCost: Double
+    let totalInputTokens: Int
+    let totalOutputTokens: Int
+    let dailyUsage: [DailyUsage]
+}
+
+struct DailyUsage {
+    let date: String
+    var inputTokens: Int
+    var outputTokens: Int
+    var cost: Double
+    var entryCount: Int
 }
 
 // Extension for ultra-fast loading

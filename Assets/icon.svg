@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background with Claude Code orange gradient -->
+  <rect width="1024" height="1024" rx="180" fill="url(#gradient)"/>
+  
+  <!-- White border for clean edges -->
+  <rect width="1024" height="1024" rx="180" fill="none" stroke="white" stroke-width="8"/>
+  
+  <!-- Claude-style brackets merged with dollar sign (scaled down) -->
+  <g transform="translate(512, 512) scale(0.8)">
+    <!-- Left bracket part -->
+    <path d="M -120 -200 C -200 -200, -200 -100, -200 0 C -200 100, -200 200, -120 200" 
+          stroke="white" stroke-width="50" fill="none" stroke-linecap="round"/>
+    
+    <!-- Right bracket part -->
+    <path d="M 120 -200 C 200 -200, 200 -100, 200 0 C 200 100, 200 200, 120 200" 
+          stroke="white" stroke-width="50" fill="none" stroke-linecap="round"/>
+    
+    <!-- Dollar sign integrated in the middle -->
+    <g transform="scale(1.3)">
+      <!-- S curve -->
+      <path d="M -50 -60 C -50 -90, -30 -110, 0 -110 C 30 -110, 50 -90, 50 -60 C 50 -30, 30 -10, 0 0 C -30 10, -50 30, -50 60 C -50 90, -30 110, 0 110 C 30 110, 50 90, 50 60" 
+            stroke="white" stroke-width="45" fill="none" stroke-linecap="round"/>
+      
+      <!-- Vertical line through S -->
+      <line x1="0" y1="-140" x2="0" y2="140" stroke="white" stroke-width="35" stroke-linecap="round"/>
+    </g>
+  </g>
+  
+  <!-- Small chart indicator at bottom right (scaled and repositioned) -->
+  <g transform="translate(680, 680) scale(0.8)">
+    <rect x="-40" y="20" width="20" height="60" rx="5" fill="white" opacity="0.7"/>
+    <rect x="-10" y="0" width="20" height="80" rx="5" fill="white" opacity="0.7"/>
+    <rect x="20" y="30" width="20" height="50" rx="5" fill="white" opacity="0.7"/>
+  </g>
+  
+  <!-- Gradient definition - Claude Code orange -->
+  <defs>
+    <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#FF6B35;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#F7931E;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+</svg>
