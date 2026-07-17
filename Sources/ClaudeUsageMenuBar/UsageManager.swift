@@ -6,6 +6,7 @@ class UsageManager: ObservableObject {
     @Published var todayInputTokens: Int = 0
     @Published var todayOutputTokens: Int = 0
     @Published var todayCost: Double? = nil
+    @Published var menuBarDisplayMode: MenuBarDisplayMode = .cost
     
     @Published var monthInputTokens: Int = 0
     @Published var monthOutputTokens: Int = 0
@@ -29,6 +30,13 @@ class UsageManager: ObservableObject {
         if let savedMode = UserDefaults.standard.string(forKey: "costMode"),
            let mode = CostMode(rawValue: savedMode) {
             self.costMode = mode
+        }
+        if let savedDisplayMode = UserDefaults.standard.string(forKey: "menuBarDisplayMode"),
+           let displayMode = MenuBarDisplayMode(rawValue: savedDisplayMode) {
+            self.menuBarDisplayMode = displayMode
+        } else if UserDefaults.standard.object(forKey: "showsTokenCountInMenuBar") != nil,
+                  UserDefaults.standard.bool(forKey: "showsTokenCountInMenuBar") {
+            self.menuBarDisplayMode = .tokens
         }
         
         // Try to load cached values immediately for instant display
@@ -128,6 +136,15 @@ class UsageManager: ObservableObject {
         Task {
             await refreshUsage()
         }
+    }
+
+    func setMenuBarDisplayMode(_ displayMode: MenuBarDisplayMode) {
+        menuBarDisplayMode = displayMode
+        UserDefaults.standard.set(displayMode.rawValue, forKey: "menuBarDisplayMode")
+    }
+
+    var todayTotalTokens: Int {
+        todayInputTokens + todayOutputTokens
     }
     
     private func loadUsageDataOptimized() async throws -> UsageStats {

@@ -31,7 +31,7 @@ struct MenuBarContentView: View {
                         Text("Input")
                             .font(.system(size: 11, weight: .medium))
                             .foregroundColor(.secondary)
-                        Text(formatTokens(usageManager.todayInputTokens))
+                        Text(TokenFormatter.compact(usageManager.todayInputTokens))
                             .font(.system(size: 13, weight: .medium, design: .monospaced))
                             .foregroundColor(.primary)
                     }
@@ -40,7 +40,7 @@ struct MenuBarContentView: View {
                         Text("Output")
                             .font(.system(size: 11, weight: .medium))
                             .foregroundColor(.secondary)
-                        Text(formatTokens(usageManager.todayOutputTokens))
+                        Text(TokenFormatter.compact(usageManager.todayOutputTokens))
                             .font(.system(size: 13, weight: .medium, design: .monospaced))
                             .foregroundColor(.primary)
                     }
@@ -74,7 +74,7 @@ struct MenuBarContentView: View {
                         Text("Input")
                             .font(.system(size: 11, weight: .medium))
                             .foregroundColor(.secondary)
-                        Text(formatTokens(usageManager.monthInputTokens))
+                        Text(TokenFormatter.compact(usageManager.monthInputTokens))
                             .font(.system(size: 13, weight: .medium, design: .monospaced))
                             .foregroundColor(.primary)
                     }
@@ -83,7 +83,7 @@ struct MenuBarContentView: View {
                         Text("Output")
                             .font(.system(size: 11, weight: .medium))
                             .foregroundColor(.secondary)
-                        Text(formatTokens(usageManager.monthOutputTokens))
+                        Text(TokenFormatter.compact(usageManager.monthOutputTokens))
                             .font(.system(size: 13, weight: .medium, design: .monospaced))
                             .foregroundColor(.primary)
                     }
@@ -102,6 +102,27 @@ struct MenuBarContentView: View {
             
             // Settings section
             VStack(spacing: 8) {
+                HStack {
+                    Text("Menu Bar")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(.secondary)
+
+                    Spacer()
+
+                    Picker("", selection: $usageManager.menuBarDisplayMode) {
+                        ForEach(MenuBarDisplayMode.allCases, id: \.self) { mode in
+                            Text(mode.displayName)
+                                .tag(mode)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .frame(width: 90)
+                    .font(.system(size: 11))
+                    .onChange(of: usageManager.menuBarDisplayMode) { newMode in
+                        usageManager.setMenuBarDisplayMode(newMode)
+                    }
+                }
+
                 // Currency setting
                 HStack {
                     Text("Currency")
@@ -116,7 +137,7 @@ struct MenuBarContentView: View {
                         }
                     }
                     .pickerStyle(.menu)
-                    .frame(width: 65)
+                    .frame(width: 78)
                     .font(.system(size: 11))
                     .onChange(of: currencyManager.selectedCurrency) { _ in
                         Task {
@@ -189,17 +210,7 @@ struct MenuBarContentView: View {
         .frame(width: 280)
     }
     
-    private func formatTokens(_ count: Int) -> String {
-        if count >= 1_000_000 {
-            return String(format: "%.1fM", Double(count) / 1_000_000)
-        } else if count >= 1_000 {
-            return String(format: "%.1fK", Double(count) / 1_000)
-        } else {
-            return "\(count)"
-        }
-    }
-    
-    
+
     private func formatLastUpdated() -> String {
         guard let lastUpdate = usageManager.lastUpdated else {
             return "Never"

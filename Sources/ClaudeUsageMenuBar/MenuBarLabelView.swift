@@ -5,9 +5,8 @@ struct MenuBarLabelView: View {
     @StateObject private var currencyManager = CurrencyManager.shared
     
     var body: some View {
-        // Cost display - always show value if available, even while loading
-        if let todayCost = usageManager.todayCost {
-            Text(currencyManager.formatCurrency(todayCost))
+        if let labelText = menuBarLabelText() {
+            Text(labelText)
                 .font(.system(.caption, design: .monospaced))
                 .foregroundColor(.primary)
                 .lineLimit(1)
@@ -21,6 +20,26 @@ struct MenuBarLabelView: View {
             Text("--")
                 .font(.system(.caption, design: .monospaced))
                 .foregroundColor(.secondary)
+        }
+    }
+
+    private func menuBarLabelText() -> String? {
+        switch usageManager.menuBarDisplayMode {
+        case .cost:
+            guard let todayCost = usageManager.todayCost else {
+                return nil
+            }
+            return currencyManager.formatCurrency(todayCost)
+        case .tokens:
+            if usageManager.todayTotalTokens > 0 || !usageManager.isLoading {
+                return "\(TokenFormatter.compact(usageManager.todayTotalTokens)) tok"
+            }
+            return nil
+        case .both:
+            guard let todayCost = usageManager.todayCost else {
+                return nil
+            }
+            return "\(TokenFormatter.compact(usageManager.todayTotalTokens)) tok (\(currencyManager.formatCurrency(todayCost)))"
         }
     }
 }
